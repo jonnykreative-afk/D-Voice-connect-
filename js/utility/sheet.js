@@ -67,7 +67,9 @@ export function initSheet() {
  * @param {string} options.mode — 'viewer' | 'form' | 'preview'
  * @param {string|number} [options.resourceId] — resource identifier (viewer/preview)
  * @param {HTMLElement} [options.origin] — element to return focus to on close
- * @param {Function} [options.render] — async fn that returns HTML string for content
+ * @param {Function} [options.render] — async fn returning HTML string OR HTMLElement
+ * @param {HTMLElement} [options.element] — pre-built content node (takes precedence over render)
+ * @param {Function} [options.afterMount] — called with the data container after content mounts
  * @param {Array} [options.actions] — [{ label, variant, onClick, disabled }] for form/preview modes
  * @param {string} [options.title] — accessible title for the sheet dialog
  */
@@ -77,6 +79,8 @@ export async function openSheet(options) {
     resourceId = null,
     origin = null,
     render = null,
+    element = null,
+    afterMount = null,
     actions = [],
     title = 'Sheet',
   } = options;
@@ -98,9 +102,9 @@ export async function openSheet(options) {
   handleEl.style.display = config.showHandle ? '' : 'none';
   actionBarEl.hidden = !config.showActionBar;
 
-  // Build action bar
+  // Build action bar (always clear it, even if empty, so stale buttons don't linger)
+  actionBarEl.innerHTML = '';
   if (config.showActionBar && actions.length) {
-    actionBarEl.innerHTML = '';
     actions.forEach((action) => {
       const btn = document.createElement('button');
       btn.className = `btn btn-${action.variant || 'secondary'}`;
@@ -117,21 +121,44 @@ export async function openSheet(options) {
   overlay.classList.add('open');
   document.body.style.overflow = 'hidden';
 
-  // Render content
+  // ---------- Content mounting ----------
+  const host = sheetStateView.getDataContainer();
+
+  function mountContent(node) {
+    sheetStateView.setData();
+    host.innerHTML = '';
+    if (node instanceof HTMLElement) {
+      host.appendChild(node);
+    } else {
+      // Back-compat: render() returned a string
+      host.innerHTML = node;
+    }
+    if (typeof afterMount === 'function') {
+      afterMount(host);
+    }
+  }
+
+  // 1) Pre-built element wins
+  if (element instanceof HTMLElement) {
+    mountContent(element);
+    return;
+  }
+
+  // 2) render() — supports sync/async, string/HTMLElement returns
   if (render && typeof render === 'function') {
     sheetStateView.setLoading();
     try {
-      const html = await render(resourceId);
-      sheetStateView.setData();
-      sheetStateView.getDataContainer().innerHTML = html;
+      const result = await render(resourceId);
+      mountContent(result);
     } catch (err) {
       console.error('sheet.js render error:', err);
       sheetStateView.setError();
     }
-  } else {
-    // No render fn — just show empty state
-    sheetStateView.setEmpty();
+    return;
   }
+
+  // 3) Nothing to show
+  sheetStateView.setEmpty();
 }
 
 export function closeSheet() {
@@ -148,17 +175,39 @@ export function closeSheet() {
   }
 }
 
-// ---------- Convenience wrappers ----------
-export function openViewer(resourceId, origin, renderFn, title = 'Resource detail') {
-  return openSheet({ mode: 'viewer', resourceId, origin, render: renderFn, title });
+// ---------- Convenience wrappers (dual-API) ----------
+// Accepts BOTH:
+//   old positional: openForm(origin, renderFn, actions, title)
+//   new object:     openForm({ element, actions, title, afterMount })
+//
+// Once the student app migrates to the object form, delete the positional branch.
+
+function isOptionsObject(arg) {
+  return arg !== null && typeof arg === 'object' && !(arg instanceof HTMLElement) && !Array.isArray(arg);
 }
 
-export function openForm(origin, renderFn, actions, title = 'Edit') {
-  return openSheet({ mode: 'form', origin, render: renderFn, actions, title });
+export function openViewer(a, b, c, d) {
+  if (isOptionsObject(a)) {
+    return openSheet({ mode: 'viewer', title: 'Resource detail', ...a });
+  }
+  // legacy positional: (resourceId, origin, renderFn, title)
+  return openSheet({ mode: 'viewer', resourceId: a, origin: b, render: c, title: d || 'Resource detail' });
 }
 
-export function openPreview(resourceId, origin, renderFn, actions, title = 'Preview') {
-  return openSheet({ mode: 'preview', resourceId, origin, render: renderFn, actions, title });
+export function openForm(a, b, c, d) {
+  if (isOptionsObject(a)) {
+    return openSheet({ mode: 'form', title: 'Edit', ...a });
+  }
+  // legacy positional: (origin, renderFn, actions, title)
+  return openSheet({ mode: 'form', origin: a, render: b, actions: c || [], title: d || 'Edit' });
+}
+
+export function openPreview(a, b, c, d, e) {
+  if (isOptionsObject(a)) {
+    return openSheet({ mode: 'preview', title: 'Preview', ...a });
+  }
+  // legacy positional: (resourceId, origin, renderFn, actions, title)
+  return openSheet({ mode: 'preview', resourceId: a, origin: b, render: c, actions: d || [], title: e || 'Preview' });
 }
 
 // ---------- Getters ----------

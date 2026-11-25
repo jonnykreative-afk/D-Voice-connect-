@@ -1,11 +1,12 @@
-import { initFaculty, handleFacultyRoute, enterIntentMode } from './faculty.js';
-import { initOverview, renderOverview } from './overview.js';
+// admin/js/shell.js — admin SPA shell
+// Responsibility: sidebar chrome, view switching, init order. Nothing else.
+
+import { startRouter, onRouteChange, parseRoute } from './router.js';
+import { initSheet } from '/js/utility/sheet.js';
+import { initOverview } from './overview.js';
+import { initFaculty } from './faculty.js';
 import { initNews } from './news.js';
 import { initGroups } from './groups.js';
-import { initSheet } from '/js/utility/sheet.js'
-
-// admin-shell.js — D'voice Admin SPA shell
-// Persistent frame: sidebar, top bar, hash routing, view management.
 
 const ROUTES = {
   overview: { title: 'Overview' },
@@ -13,140 +14,81 @@ const ROUTES = {
   news:     { title: 'News' },
   groups:   { title: 'Groups' },
 };
-
 const DEFAULT_ROUTE = 'overview';
 
-// ---------- DOM refs ----------
-const sidebar       = document.getElementById('admin-sidebar');
+/* ---------- DOM refs ---------- */
+const sidebar        = document.getElementById('admin-sidebar');
 const sidebarOverlay = document.getElementById('sidebar-overlay');
-const menuTrigger   = document.getElementById('menu-trigger');
-const topbarTitle   = document.getElementById('topbar-title');
-const navItems      = document.querySelectorAll('.nav-item');
-const views         = document.querySelectorAll('.admin-view');
+const menuTrigger    = document.getElementById('menu-trigger');
+const topbarTitle    = document.getElementById('topbar-title');
+const navItems       = document.querySelectorAll('.nav-item');
+const views          = document.querySelectorAll('.admin-view');
 
-// ---------- Sidebar (mobile drawer) ----------
+/* ---------- Sidebar chrome ---------- */
 function openSidebar() {
   sidebar.classList.add('open');
   sidebarOverlay.classList.add('open');
   menuTrigger.setAttribute('aria-expanded', 'true');
   document.body.style.overflow = 'hidden';
 }
-
 function closeSidebar() {
   sidebar.classList.remove('open');
   sidebarOverlay.classList.remove('open');
   menuTrigger.setAttribute('aria-expanded', 'false');
   document.body.style.overflow = '';
 }
-
-function toggleSidebar() {
-  if (sidebar.classList.contains('open')) {
-    closeSidebar();
-  } else {
-    openSidebar();
-  }
-}
-
-menuTrigger.addEventListener('click', toggleSidebar);
+menuTrigger.addEventListener('click', () => {
+  sidebar.classList.contains('open') ? closeSidebar() : openSidebar();
+});
 sidebarOverlay.addEventListener('click', closeSidebar);
-
-// Close sidebar on Escape
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && sidebar.classList.contains('open')) {
     closeSidebar();
     menuTrigger.focus();
   }
 });
-
-// Close sidebar when a nav item is tapped (mobile)
 navItems.forEach((item) => {
   item.addEventListener('click', () => {
-    if (window.innerWidth < 768) {
-      closeSidebar();
-    }
+    if (window.innerWidth < 768) closeSidebar();
   });
 });
 
-// ---------- Routing ----------
-function parseHash() {
-  const hash = window.location.hash.replace(/^#\//, '');
-  return ROUTES[hash] ? hash : DEFAULT_ROUTE;
-}
+/* ---------- View switching ---------- */
+function setActiveView(routeName) {
+  const known = ROUTES[routeName] ? routeName : DEFAULT_ROUTE;
 
-function setActiveView(route) {
-  // Update nav
   navItems.forEach((item) => {
-    const isActive = item.dataset.route === route;
+    const isActive = item.dataset.route === known;
     item.classList.toggle('active', isActive);
-    if (isActive) {
-      item.setAttribute('aria-current', 'page');
-    } else {
-      item.removeAttribute('aria-current');
-    }
+    isActive ? item.setAttribute('aria-current', 'page') : item.removeAttribute('aria-current');
   });
 
-  // Update views
   views.forEach((view) => {
-    view.classList.toggle('active', view.dataset.view === route);
+    view.classList.toggle('active', view.dataset.view === known);
   });
 
-  // Update topbar title
-  topbarTitle.textContent = ROUTES[route].title;
-
-  // Update document title
-  document.title = `D'voice Admin — ${ROUTES[route].title}`;
+  topbarTitle.textContent = ROUTES[known].title;
+  document.title = `D'voice Admin — ${ROUTES[known].title}`;
 }
 
-function handleRoute() {
-  const route = parseHash();
-  setActiveView(route);
-}
+/* ---------- Boot ---------- */
+function boot() {
+  initSheet();
+  initOverview();
+  initFaculty();
+  initNews();
+  initGroups();
 
-// Listen for hash changes
-window.addEventListener('hashchange', () => {
-  handleRoute();
-  handleFacultyRoute();
-  if (parseHash() === 'overview') {
-    renderOverview();
-  }
-});
+  // Route → view mapping (shell concern only)
+  onRouteChange(({ name }) => {
+    setActiveView(name || DEFAULT_ROUTE);
+  });
 
-// ---------- Init ----------
-function initShell() {
-  // Set initial route
+  // Ensure a hash exists before starting
   if (!window.location.hash) {
     window.location.hash = `#/${DEFAULT_ROUTE}`;
   }
-  handleRoute();
-  handleFacultyRoute();
-  if (parseHash() === 'overview') {
-    renderOverview();
-  }
+  startRouter();
 }
 
-// Initialize all surfaces
-initSheet();
-initFaculty();
-initOverview();
-initNews();
-initGroups();
-initShell();
-
-// Listen for intent mode from Overview
-window.addEventListener('admin:enter-intent-mode', enterIntentMode);
-
-// ---------- Public API ----------
-// Surfaces register their init functions here; the shell calls them once.
-const surfaceInitializers = {};
-
-export function registerSurface(route, initFn) {
-  if (typeof initFn === 'function') {
-    surfaceInitializers[route] = initFn;
-  }
-}
-
-export function getCurrentRoute() {
-  return parseHash();
-}
-
-export { openSidebar, closeSidebar };
+boot();

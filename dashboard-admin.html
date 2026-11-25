@@ -16,30 +16,24 @@
 </head>
 <body>
   <div class="admin-shell">
-    <!-- Sidebar (desktop) / Drawer (mobile) -->
     <aside class="admin-sidebar" id="admin-sidebar">
       <div class="sidebar-header">
         <h1 class="sidebar-title">D'voice Admin</h1>
       </div>
       <nav class="sidebar-nav" aria-label="Admin navigation">
         <a href="#/overview" class="nav-item" data-route="overview">
-          <span class="nav-icon">◈</span>
-          <span class="nav-label">Overview</span>
+          <span class="nav-icon">◈</span><span class="nav-label">Overview</span>
         </a>
         <a href="#/faculty" class="nav-item" data-route="faculty">
-          <span class="nav-icon">◈</span>
-          <span class="nav-label">Faculty</span>
+          <span class="nav-icon">◈</span><span class="nav-label">Faculty</span>
         </a>
         <a href="#/news" class="nav-item" data-route="news">
-          <span class="nav-icon">◈</span>
-          <span class="nav-label">News</span>
+          <span class="nav-icon">◈</span><span class="nav-label">News</span>
         </a>
         <a href="#/groups" class="nav-item" data-route="groups">
-          <span class="nav-icon">◈</span>
-          <span class="nav-label">Groups</span>
+          <span class="nav-icon">◈</span><span class="nav-label">Groups</span>
         </a>
       </nav>
-
       <div class="sidebar-footer">
         <div class="operator-info">
           <span class="operator-name">Ifeoluwa</span>
@@ -50,12 +44,9 @@
       </div>
     </aside>
 
-    <!-- Sidebar overlay (mobile) -->
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
-    <!-- Main content area -->
     <div class="admin-main">
-      <!-- Top bar (mobile) / Header (desktop) -->
       <header class="admin-topbar">
         <button class="menu-trigger" id="menu-trigger" aria-label="Open menu" aria-expanded="false">
           <span class="menu-bar"></span>
@@ -65,22 +56,45 @@
         <h2 class="topbar-title" id="topbar-title">Overview</h2>
       </header>
 
-      <!-- View containers -->
       <main class="admin-content" id="admin-content">
+
+        <!-- ========== OVERVIEW ========== -->
         <section class="admin-view" id="view-overview" data-view="overview">
-          <div id="overview-container"></div>
+          <div class="quick-actions" id="overview-quick-actions">
+            <button class="quick-action-btn" data-quick-action="add-resource">
+              <span class="quick-action-icon">+</span><span>Add resource</span>
+            </button>
+            <button class="quick-action-btn" data-quick-action="add-news">
+              <span class="quick-action-icon">+</span><span>Add news item</span>
+            </button>
+            <button class="quick-action-btn" data-quick-action="add-group">
+              <span class="quick-action-icon">+</span><span>Add group</span>
+            </button>
+          </div>
+
+          <div class="overview-section">
+            <h3 class="section-title">Faculty health</h3>
+            <div id="overview-faculty-container"></div>
+          </div>
+
+          <div class="overview-section">
+            <h3 class="section-title">Recently changed</h3>
+            <div id="overview-recent-container"></div>
+          </div>
         </section>
 
+        <!-- ========== FACULTY ========== -->
         <section class="admin-view" id="view-faculty" data-view="faculty">
-          <!-- Level 1: Faculty list -->
+
+          <!-- Level 1: list -->
           <div id="faculty-list-view">
-            <div class="faculty-list-header">
+            <div class="view-toolbar">
               <button class="btn btn-primary" id="create-faculty-btn">Create faculty</button>
             </div>
             <div id="faculty-list-container"></div>
           </div>
 
-          <!-- Level 2: Faculty detail -->
+          <!-- Level 2: detail -->
           <div id="faculty-detail-view" hidden>
             <div class="faculty-detail-header">
               <button class="back-btn" id="faculty-back-btn" aria-label="Back to faculty list">
@@ -96,23 +110,40 @@
               <button class="btn btn-primary" id="add-resource-btn">Add resource</button>
               <button class="btn btn-secondary" id="faculty-overflow-btn" aria-label="Faculty options">⋮</button>
             </div>
+            <div class="view-toolbar view-toolbar-inline">
+              <label class="toggle-row">
+                <input type="checkbox" id="faculty-show-deleted">
+                <span>Show deleted</span>
+              </label>
+            </div>
             <div id="faculty-resources-container"></div>
           </div>
         </section>
 
+        <!-- ========== NEWS ========== -->
         <section class="admin-view" id="view-news" data-view="news">
-          <div class="news-list-header">
+          <div class="view-toolbar">
+            <label class="toggle-row">
+              <input type="checkbox" id="news-show-deleted">
+              <span>Show deleted</span>
+            </label>
             <button class="btn btn-primary" id="add-news-btn">Add news item</button>
           </div>
           <div id="news-list-container"></div>
         </section>
 
+        <!-- ========== GROUPS ========== -->
         <section class="admin-view" id="view-groups" data-view="groups">
-          <div class="groups-list-header">
+          <div class="view-toolbar">
+            <label class="toggle-row">
+              <input type="checkbox" id="groups-show-deleted">
+              <span>Show deleted</span>
+            </label>
             <button class="btn btn-primary" id="add-group-btn">Add group</button>
           </div>
           <div id="groups-list-container"></div>
         </section>
+
       </main>
     </div>
   </div>
@@ -131,16 +162,12 @@
         </div>
         <div class="state-empty" hidden>
           <div class="placeholder">
-            <i>◈</i>
-            <h2>Nothing here</h2>
-            <p>No content to display.</p>
+            <i>◈</i><h2>Nothing here</h2><p>No content to display.</p>
           </div>
         </div>
         <div class="state-error" hidden>
           <div class="placeholder">
-            <i>⚠</i>
-            <h2>Something went wrong</h2>
-            <p>Please try again.</p>
+            <i>⚠</i><h2>Something went wrong</h2><p>Please try again.</p>
           </div>
         </div>
         <div class="state-data" hidden></div>
@@ -149,7 +176,6 @@
     </div>
   </div>
 
-  <!-- Toast (shared) -->
   <div class="toast" id="toast" role="status" aria-live="polite">
     <span id="toast-message"></span>
     <button class="toast-action" id="toast-action" hidden></button>

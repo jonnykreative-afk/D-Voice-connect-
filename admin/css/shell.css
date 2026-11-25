@@ -339,3 +339,58 @@
     animation: none;
   }
 }
+
+
+/* ---------- View toolbar (show-deleted toggle lives here) ---------- */
+.view-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.view-toolbar-inline {
+  justify-content: flex-end;
+  margin-top: -8px;
+}
+
+.toggle-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-row input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Form headings + optional label ---------- */
+.form-heading {
+  margin-bottom: 16px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.form-label-optional {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+/* ---------- Confirm modal body tweak ---------- */
+.modal-body p + p { margin-top: 8px; }
+.modal-warning { color: var(--danger); margin-top: 8px; }
+.modal-body { margin-bottom: 20px; }
+
+/* ---------- Overview empty text ---------- */
+.overview-empty {
+  color: var(--text-muted);
+  font-size: 14px;
+  padding: 16px 0;
+}
