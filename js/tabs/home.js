@@ -3,7 +3,7 @@ import { StateView } from '../utility/state-view.js';
 import { fetchResources, FILTER_OPTIONS } from '../network/api.js';
 import { renderFeaturedCard, renderResourceCard } from '../components/resource-card.js';
 import { renderFacultyChips, renderNewsList } from '../components/home-sections.js';
-import { openSheet } from '../utility/sheet.js';
+import { openViewer } from '../utility/sheet.js';
 import { renderResourceDetail } from '../components/resource-detail.js';
 import { fetchResourceById } from '../network/api.js';
 
@@ -75,13 +75,17 @@ export function initHome() {
       // Wire up clicks
       dataContainer.querySelectorAll('[data-resource-id]').forEach(card => {
         card.addEventListener('click', () => {
-          const id = parseInt(card.dataset.resourceId);
-          openSheet(id, card, async (resourceId) => {
-            const resource = await fetchResourceById(resourceId);
-            return renderResourceDetail(resource, {
-              isSaved: state.savedResources.includes(resource.id),
-              showOpenPageLink: true
-            });
+          const id = card.dataset.resourceId;
+          openViewer({
+            resourceId: id,
+            origin: card,
+            render: async (resourceId) => {
+              const resource = await fetchResourceById(resourceId);
+              return renderResourceDetail(resource, {
+                isSaved: state.savedResources.includes(resource.id),
+                showOpenPageLink: true
+              });
+            }
           });
         });
       });

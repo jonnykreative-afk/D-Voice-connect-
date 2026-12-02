@@ -11,16 +11,14 @@ function initNewsPage() {
   const titleEl = document.getElementById('news-page-title');
 
   const params = new URLSearchParams(window.location.search);
-  const idParam = params.get('id');
+  const id = params.get('id');
 
   document.getElementById('news-back').addEventListener('click', () => {
     window.history.back();
   });
 
   // Mode router
-  if (idParam !== null) {
-    const id = parseInt(idParam, 10);
-    if (!Number.isFinite(id)) { stateView.setNotFound(); return; }
+  if (id !== null) {
     titleEl.textContent = 'Article';
     loadDetail(id);
   } else {

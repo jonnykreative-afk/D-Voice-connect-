@@ -107,7 +107,7 @@ export function readResourceForm(root) {
     type: get('type')?.value || '',
     format: get('format')?.value || '',
     level: get('level')?.value || '',
-    facultyId: parseInt(facultyInput?.dataset.facultyId, 10) || null,
+    facultyId: facultyInput?.dataset.facultyId || null,
     contributor: get('contributor')?.value.trim() || '',
     description: get('description')?.value.trim() || '',
     file: get('file')?.value.trim() || '',

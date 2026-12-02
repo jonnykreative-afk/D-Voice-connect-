@@ -14,7 +14,7 @@ function initResourcePage() {
   const params = new URLSearchParams(window.location.search);
   const resourceId = params.get('id');
   
-  if (!resourceId || isNaN(parseInt(resourceId))) {
+  if (!resourceId) {
     stateView.setEmpty();
     return;
   }
@@ -23,7 +23,7 @@ function initResourcePage() {
     stateView.setLoading();
     
     try {
-      const resource = await fetchResourceById(parseInt(resourceId));
+      const resource = await fetchResourceById(resourceId);
       const dataContainer = stateView.getDataContainer();
       dataContainer.innerHTML = renderResourceDetail(resource, { 
         isSaved: state.savedResources.includes(resource.id),

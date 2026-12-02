@@ -100,21 +100,23 @@ export async function openSheet(options) {
   // Apply mode chrome
   sheet.setAttribute('aria-label', title);
   handleEl.style.display = config.showHandle ? '' : 'none';
-  actionBarEl.hidden = !config.showActionBar;
-
-  // Build action bar (always clear it, even if empty, so stale buttons don't linger)
-  actionBarEl.innerHTML = '';
-  if (config.showActionBar && actions.length) {
-    actions.forEach((action) => {
-      const btn = document.createElement('button');
-      btn.className = `btn btn-${action.variant || 'secondary'}`;
-      btn.textContent = action.label;
-      btn.disabled = !!action.disabled;
-      if (action.onClick) {
-        btn.addEventListener('click', action.onClick);
-      }
-      actionBarEl.appendChild(btn);
-    });
+  if (actionBarEl) {
+    actionBarEl.hidden = !config.showActionBar
+  
+    // Build action bar (always clear it, even if empty, so stale buttons don't linger)
+    actionBarEl.innerHTML = '';
+    if (config.showActionBar && actions.length) {
+      actions.forEach((action) => {
+        const btn = document.createElement('button');
+        btn.className = `btn btn-${action.variant || 'secondary'}`;
+        btn.textContent = action.label;
+        btn.disabled = !!action.disabled;
+        if (action.onClick) {
+          btn.addEventListener('click', action.onClick);
+        }
+        actionBarEl.appendChild(btn);
+      });
+    }
   }
 
   // Show overlay

@@ -2,7 +2,7 @@ import { state } from '../app.js';
 import { StateView } from '../utility/state-view.js';
 import { fetchResources, FILTER_OPTIONS } from '../network/api.js';
 import { renderResourceCard, renderFilterChip } from '../components/resource-card.js';
-import { openSheet } from '../utility/sheet.js';
+import { openViewer } from '../utility/sheet.js';
 import { renderResourceDetail } from '../components/resource-detail.js';
 import { fetchResourceById } from '../network/api.js';
 
@@ -129,12 +129,16 @@ export function initExplore() {
     toShow.forEach(resource => {
       const card = renderResourceCard(resource);
       card.addEventListener('click', () => {
-        openSheet(resource.id, card, async (resourceId) => {
-          const r = await fetchResourceById(resourceId);
-          return renderResourceDetail(r, { 
-            isSaved: state.savedResources.includes(r.id), 
-            showOpenPageLink: true 
-          });
+        openViewer({
+          resourceId: resource.id,
+          origin: card,
+          render: async (resourceId) => {
+            const r = await fetchResourceById(resourceId);
+            return renderResourceDetail(r, {
+              isSaved: state.savedResources.includes(r.id),
+              showOpenPageLink: true
+            });
+          }
         });
       });
       list.appendChild(card);
