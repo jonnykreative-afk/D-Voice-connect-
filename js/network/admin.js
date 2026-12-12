@@ -1,6 +1,7 @@
 // admin/js/network/admin.js
+import { request } from './request.js';
+/*
 const BASE = 'http://localhost:39217/api';
-
 async function request(path, options = {}) {
   const url = `${BASE}${path}`;
   const { headers, ...rest } = options;
@@ -75,7 +76,7 @@ async function request(path, options = {}) {
 
   return json?.data ?? json;
 }
-
+*/
 export const api = {
   faculty: {
     list: () => request('/faculty'),
@@ -93,14 +94,20 @@ export const api = {
     restore: (id) => request(`/resources/${id}/restore`, { method: 'POST' }),
   },
   groups: {
-    list: (showDeleted = false) => request(`/groups?showDeleted=${showDeleted ? '1' : '0'}`),
+    list: (showDeleted = false) => {
+      const res = request(`/groups?showDeleted=${showDeleted ? '1' : '0'}`);
+      return res.groups || res;
+    },
     create: (data) => request('/groups', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/groups/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     softDelete: (id) => request(`/groups/${id}/soft-delete`, { method: 'POST' }),
     restore: (id) => request(`/groups/${id}/restore`, { method: 'POST' }),
   },
   news: {
-    list: (showDeleted = false) => request(`/news?showDeleted=${showDeleted ? '1' : '0'}`),
+    list: (showDeleted = false) => {
+      const res = request(`/news?showDeleted=${showDeleted ? '1' : '0'}`);
+      return res.news || res;
+    },
     detail: (id) => request(`/news/${id}`),
     create: (data) => request('/news', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/news/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),

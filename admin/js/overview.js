@@ -1,23 +1,16 @@
 // admin/js/overview.js — Overview surface
-// Quick actions + faculty health + recently changed.
-
-import { MOCK_RESOURCES, MOCK_GROUPS, MOCK_NEWS } from '/js/network/api.js';
+import { api } from '/js/network/admin.js';
 import { navigate } from './router.js';
 import { facultyHealthRow, recentRow, emptyState } from './components/cards.js';
 
 let faculties = [];
-let resources = [];
-let news = [];
-let groups = [];
+let recentChanges = [];
 
-export function initOverview() {
-  seedOverviewState();
-  renderOverview();
-
+export async function initOverview() {
   document.getElementById('overview-quick-actions')?.addEventListener('click', (e) => {
     const action = e.target.closest('[data-quick-action]')?.dataset.quickAction;
     if (!action) return;
-
+    
     if (action === 'add-resource') {
       navigate('faculty');
       window.dispatchEvent(new CustomEvent('admin:enter-intent-mode'));
@@ -31,45 +24,26 @@ export function initOverview() {
   });
 
   window.addEventListener('admin:state-changed', () => {
-    seedOverviewState();
-    renderOverview();
+    // Re-fetch and render when underlying data changes
+    seedOverviewState().then(renderOverview);
   });
+
+  await seedOverviewState();
+  renderOverview();
 }
 
-function seedOverviewState() {
-  const facultyNames = [...new Set(MOCK_RESOURCES.map(r => r.faculty))];
-  faculties = facultyNames.map((name, i) => {
-    const rows = MOCK_RESOURCES.filter(r => r.faculty === name);
-    const publishedCount = rows.filter(r => !r.unavailable).length;
-    return {
-      id: i + 1,
-      name,
-      status: publishedCount >= 3 ? 'public' : 'unlisted',
-      publishedCount,
-    };
-  });
-
-  resources = MOCK_RESOURCES.map(r => ({
-    ...r,
-    status: 'published',
-    updated_at: new Date(r.date).toISOString(),
-    faculty_id: faculties.find(f => f.name === r.faculty)?.id,
-    recordType: 'resource',
-  }));
-
-  news = MOCK_NEWS.map(n => ({
-    ...n,
-    status: 'published',
-    updated_at: new Date(n.date).toISOString(),
-    recordType: 'news',
-  }));
-
-  groups = MOCK_GROUPS.map(g => ({
-    ...g,
-    status: 'live',
-    updated_at: new Date(Date.now() - Math.random() * 30 * 86400000).toISOString(),
-    recordType: 'group',
-  }));
+async function seedOverviewState() {
+  try {
+    // Assuming your backend's /overview endpoint returns pre-calculated data.
+    // Expected shape: { faculties: [...], recentChanges: [...] }
+    const data = await api.overview.summary();
+    faculties = data.faculties || [];
+    recentChanges = data.recentChanges || [];
+  } catch (err) {
+    console.error('[overview] Failed to load summary:', err);
+    faculties = [];
+    recentChanges = [];
+  }
 }
 
 function renderOverview() {
@@ -95,7 +69,8 @@ function renderOverview() {
       sorted.forEach((f) => {
         healthEl.appendChild(facultyHealthRow({
           faculty: f,
-          onClick: () => navigate(`faculty/${f.id}`),
+          // UUIDs work perfectly here since it's just string interpolation
+          onClick: () => navigate(`faculty/${f.id}`), 
         }));
       });
     }
@@ -105,22 +80,17 @@ function renderOverview() {
   const recentEl = document.getElementById('overview-recent-container');
   if (recentEl) {
     recentEl.innerHTML = '';
-    const all = [
-      ...resources.map(r => ({ ...r, name: r.title })),
-      ...news.map(n => ({ ...n, name: n.headline })),
-      ...groups.map(g => ({ ...g, name: g.name })),
-    ]
-      .filter(r => r.status !== 'deleted')
-      .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
-      .slice(0, 8);
+    
+    // Filter out deleted just in case the backend includes them in the summary
+    const visible = recentChanges.filter(r => r.status !== 'deleted');
 
-    if (!all.length) {
+    if (!visible.length) {
       const p = document.createElement('p');
       p.className = 'overview-empty';
       p.textContent = 'Nothing changed yet.';
       recentEl.appendChild(p);
     } else {
-      all.forEach((record) => {
+      visible.forEach((record) => {
         recentEl.appendChild(recentRow({
           record,
           action: record.status === 'draft' ? 'Saved as draft' : 'Edited',

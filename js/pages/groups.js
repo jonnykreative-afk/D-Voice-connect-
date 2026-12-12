@@ -1,5 +1,5 @@
 import { StateView } from '../utility/state-view.js';
-import { fetchGroups } from '../network/api.js';
+import { publicApi } from '../network/public.js';
 import { renderGroupRow } from '../components/group-row.js';
 
 function initGroupsPage() {
@@ -9,14 +9,20 @@ function initGroupsPage() {
   async function loadGroups() {
     stateView.setLoading();
     try {
-      const groups = await fetchGroups();
+      // Expected backend response: { groups: [...] } or just an array [...]
+      const data = await publicApi.groups.list();
+      const groups = data.groups || data; 
+      
       if (!groups.length) { stateView.setEmpty(); return; }
-      const data = stateView.getDataContainer();
-      data.innerHTML = '';
+      
+      const dataContainer = stateView.getDataContainer();
+      dataContainer.innerHTML = '';
+      
       const list = document.createElement('div');
       list.className = 'groups-list';
       groups.forEach(g => list.appendChild(renderGroupRow(g)));
-      data.appendChild(list);
+      
+      dataContainer.appendChild(list);
       stateView.setData();
     } catch (err) {
       stateView.setError();
@@ -25,7 +31,7 @@ function initGroupsPage() {
 
   document.getElementById('groups-back').addEventListener('click', () => window.history.back());
   document.getElementById('groups-retry').addEventListener('click', loadGroups);
-
+  
   loadGroups();
 }
 

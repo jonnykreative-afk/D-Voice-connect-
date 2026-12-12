@@ -1,6 +1,5 @@
 // admin/js/groups.js — Groups surface
-
-import { MOCK_GROUPS } from '/js/network/api.js';
+import { api } from '/js/network/admin.js';
 import { openForm, closeSheet } from '/js/utility/sheet.js';
 import { showToast } from '/js/utility/toast.js';
 import { confirmModal } from './components/confirm.js';
@@ -10,27 +9,26 @@ import { buildGroupForm, readGroupForm } from './components/forms.js';
 let groups = [];
 let showDeleted = false;
 
-export function initGroups() {
-  seedGroupsState();
-
+export async function initGroups() {
   document.getElementById('add-group-btn')?.addEventListener('click', () => openGroupSheet(null));
-
   document.getElementById('groups-show-deleted')?.addEventListener('change', (e) => {
     showDeleted = e.target.checked;
     renderGroupsList();
   });
-
   window.addEventListener('admin:add-group', () => openGroupSheet(null));
-
+  
+  await seedGroupsState();
   renderGroupsList();
 }
 
-function seedGroupsState() {
-  groups = MOCK_GROUPS.map(g => ({
-    ...g,
-    status: 'live',
-    updated_at: new Date(Date.now() - Math.random() * 30 * 86400000).toISOString(),
-  }));
+async function seedGroupsState() {
+  try {
+    // Fetch all groups (including deleted) so the local toggle works instantly
+    groups = await api.groups.list(true); 
+  } catch (err) {
+    console.error('[groups] Failed to load groups:', err);
+    groups = [];
+  }
 }
 
 function renderGroupsList() {
@@ -52,7 +50,6 @@ function renderGroupsList() {
   }
 
   const sorted = [...visible].sort((a, b) => a.name.localeCompare(b.name));
-
   sorted.forEach((group) => {
     const actions = [];
     if (group.status !== 'deleted') {
@@ -87,6 +84,7 @@ function openGroupSheet(groupId) {
     const btn = saveBtn();
     if (btn) btn.disabled = !ok;
   }
+
   wa.addEventListener('input', check);
   ext.addEventListener('input', check);
 
@@ -101,27 +99,31 @@ function openGroupSheet(groupId) {
   });
 }
 
-function saveGroup(form, isEdit, groupId) {
+async function saveGroup(form, isEdit, groupId) {
   const data = readGroupForm(form);
   if (!data.name) return;
   if (!data.whatsapp && !data.external) return;
 
-  if (isEdit) {
-    const g = groups.find(x => x.id === groupId);
-    if (!g) return;
-    Object.assign(g, { ...data, updated_at: new Date().toISOString() });
-    closeSheet();
-    showToast(`${data.name} updated.`);
-  } else {
-    groups.push({
-      id: Math.max(0, ...groups.map(g => g.id)) + 1,
-      ...data,
-      status: 'live',
-      updated_at: new Date().toISOString(),
-    });
-    closeSheet();
-    showToast(`${data.name} added.`);
+  try {
+    if (isEdit) {
+      const updated = await api.groups.update(groupId, data);
+      const idx = groups.findIndex(x => x.id === groupId);
+      if (idx !== -1) groups[idx] = { ...groups[idx], ...updated };
+      closeSheet();
+      showToast(`${data.name} updated.`);
+    } else {
+      // Backend generates the UUID, we just push the response
+      const newGroup = await api.groups.create(data);
+      groups.push(newGroup);
+      closeSheet();
+      showToast(`${data.name} added.`);
+    }
+  } catch (err) {
+    console.error('[groups] Save failed:', err);
+    showToast('Failed to save group. Check console.');
+    return; // Don't render or close if it failed
   }
+  
   renderGroupsList();
 }
 
@@ -137,18 +139,35 @@ async function confirmSoftDeleteGroup(groupId) {
   });
   if (!ok) return;
 
-  group.status = 'deleted';
-  group.updated_at = new Date().toISOString();
-  showToast(`${group.name} removed.`);
+  try {
+    await api.groups.softDelete(groupId);
+    group.status = 'deleted';
+    group.updated_at = new Date().toISOString();
+    showToast(`${group.name} removed.`);
+  } catch (err) {
+    console.error('[groups] Soft-delete failed:', err);
+    showToast('Failed to remove group.');
+    return;
+  }
+  
   renderGroupsList();
 }
 
-function restoreGroup(groupId) {
+async function restoreGroup(groupId) {
   const group = groups.find(g => g.id === groupId);
   if (!group) return;
-  group.status = 'live';
-  group.updated_at = new Date().toISOString();
-  showToast(`${group.name} restored.`);
+
+  try {
+    await api.groups.restore(groupId);
+    group.status = 'live';
+    group.updated_at = new Date().toISOString();
+    showToast(`${group.name} restored.`);
+  } catch (err) {
+    console.error('[groups] Restore failed:', err);
+    showToast('Failed to restore group.');
+    return;
+  }
+  
   renderGroupsList();
 }
 
@@ -156,5 +175,5 @@ function escape(str) {
   if (str === null || str === undefined) return '';
   return String(str)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
