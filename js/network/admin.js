@@ -94,8 +94,8 @@ export const api = {
     restore: (id) => request(`/resources/${id}/restore`, { method: 'POST' }),
   },
   groups: {
-    list: (showDeleted = false) => {
-      const res = request(`/groups?showDeleted=${showDeleted ? '1' : '0'}`);
+    list: async (showDeleted = false) => {
+      const res = await request(`/groups?showDeleted=${showDeleted ? '1' : '0'}`);
       return res.groups || res;
     },
     create: (data) => request('/groups', { method: 'POST', body: JSON.stringify(data) }),
@@ -104,9 +104,9 @@ export const api = {
     restore: (id) => request(`/groups/${id}/restore`, { method: 'POST' }),
   },
   news: {
-    list: (showDeleted = false) => {
-      const res = request(`/news?showDeleted=${showDeleted ? '1' : '0'}`);
-      return res.news || res;
+    list: async (showDeleted = false) => {
+      const res = await request(`/news?showDeleted=${showDeleted ? '1' : '0'}`);
+      return res.news;
     },
     detail: (id) => request(`/news/${id}`),
     create: (data) => request('/news', { method: 'POST', body: JSON.stringify(data) }),
