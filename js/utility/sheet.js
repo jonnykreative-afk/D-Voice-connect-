@@ -169,12 +169,8 @@ export function closeSheet() {
   document.body.style.overflow = '';
   currentMode = null;
   currentResourceId = null;
-
-  // Return focus to origin
-  if (originElement) {
-    originElement.focus();
-    originElement = null;
-  }
+  window.dispatchEvent(new Event('sheet:closed'));
+  if (originElement) { originElement.focus(); originElement = null; }
 }
 
 // ---------- Convenience wrappers (dual-API) ----------

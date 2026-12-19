@@ -1,92 +1,128 @@
 import { StateView } from '../utility/state-view.js';
-import { showToast } from '../utility/toast.js';
-import { fetchResourceById } from '../network/api.js';
+import { showToast, showToastWithUndo } from '../utility/toast.js';
+import { publicApi } from '../network/public.js';
 import { renderResourceDetail } from '../components/resource-detail.js';
-
-const state = {
-  savedResources: [1, 3, 5, 7, 9, 11, 16, 19, 21, 25]
-};
 
 function initResourcePage() {
   const container = document.querySelector('[data-state="resource-page-content"]');
   const stateView = new StateView(container);
   
   const params = new URLSearchParams(window.location.search);
-  const resourceId = params.get('id');
+  const resourceId = params.get('id'); // UUID string from backend
   
   if (!resourceId) {
     stateView.setEmpty();
     return;
   }
-  
+
   async function loadResource() {
     stateView.setLoading();
-    
     try {
-      const resource = await fetchResourceById(resourceId);
+      // 1. Fetch resource details 
+      // (Ensure your backend's detail endpoint returns an `isSaved` boolean based on the user)
+      const resource = await publicApi.resources.detail(resourceId);
+      
       const dataContainer = stateView.getDataContainer();
       dataContainer.innerHTML = renderResourceDetail(resource, { 
-        isSaved: state.savedResources.includes(resource.id),
+        isSaved: resource.isSaved || false,
         showOpenPageLink: false
       });
       stateView.setData();
-      
-      // Wire actions
-      dataContainer.querySelector('[data-action="download"]').addEventListener('click', () => {
-        showToast('Download started', null, false);
-      });
-      
-      dataContainer.querySelector('[data-action="save"]').addEventListener('click', () => {
-        const index = state.savedResources.indexOf(resource.id);
-        if (index > -1) {
-          state.savedResources.splice(index, 1);
-          showToast('Removed from library', () => {
-            state.savedResources.push(resource.id);
-            updateSaveButton(resource);
-          });
-        } else {
-          state.savedResources.push(resource.id);
-          showToast('Saved to library', () => {
-            const i = state.savedResources.indexOf(resource.id);
-            if (i > -1) state.savedResources.splice(i, 1);
-            updateSaveButton(resource);
-          });
-        }
-        updateSaveButton(resource);
-      });
-      
-      dataContainer.querySelector('[data-action="share"]').addEventListener('click', async () => {
-        const url = window.location.href;
-        try {
-          await navigator.clipboard.writeText(url);
-          showToast('Link copied', null, false);
-        } catch (err) {
-          showToast('Could not copy link', null, false);
-        }
-      });
-      
+
+      // 2. Wire Download Action
+      const downloadBtn = dataContainer.querySelector('[data-action="download"]');
+      if (downloadBtn) {
+        downloadBtn.addEventListener('click', async () => {
+          try {
+            // Fetch presigned URL from backend
+            const { url } = await publicApi.resources.fileUrl(resourceId);
+            
+            // Trigger browser download using a temporary anchor tag
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            
+            showToast('Download started');
+          } catch (err) {
+            showToast('Failed to get download link');
+          }
+        });
+      }
+
+      // 3. Wire Save Action
+      const saveBtn = dataContainer.querySelector('[data-action="save"]');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', async () => {
+          const isCurrentlySaved = saveBtn.classList.contains('saved');
+          
+          try {
+            if (isCurrentlySaved) {
+              // Unsave via API
+              await publicApi.resources.unsave(resourceId);
+              
+              // Show toast with Undo option using your showToastWithUndo
+              showToastWithUndo('Removed from library', async () => {
+                try {
+                  await publicApi.resources.save(resourceId);
+                  updateSaveButton(true);
+                  showToast('Saved to library');
+                } catch (e) {
+                  showToast('Failed to restore');
+                }
+              });
+              
+              updateSaveButton(false);
+            } else {
+              // Save via API
+              await publicApi.resources.save(resourceId);
+              showToast('Saved to library');
+              updateSaveButton(true);
+            }
+          } catch (err) {
+            showToast('Failed to update library');
+          }
+        });
+      }
+
+      // 4. Wire Share Action
+      const shareBtn = dataContainer.querySelector('[data-action="share"]');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', async () => {
+          const url = window.location.href;
+          try {
+            await navigator.clipboard.writeText(url);
+            showToast('Link copied');
+          } catch (err) {
+            showToast('Could not copy link');
+          }
+        });
+      }
+
     } catch (err) {
       stateView.setError();
     }
   }
-  
-  function updateSaveButton(resource) {
-    const isSaved = state.savedResources.includes(resource.id);
+
+  function updateSaveButton(isSaved) {
     const saveBtn = document.querySelector('[data-action="save"]');
     if (saveBtn) {
       saveBtn.className = `btn-secondary ${isSaved ? 'saved' : ''}`;
-      saveBtn.innerHTML = `
-        <i class="ri-${isSaved ? 'bookmark-fill' : 'bookmark-line'}"></i>
-        <span>${isSaved ? 'Saved' : 'Save'}</span>
-      `;
+      saveBtn.innerHTML = `<i class="ri-${isSaved ? 'bookmark-fill' : 'bookmark-line'}"></i> <span>${isSaved ? 'Saved' : 'Save'}</span>`;
     }
   }
-  
+
   // Wire back button
-  document.getElementById('resource-back').addEventListener('click', () => {
-    window.history.back();
-  });
-  
+  const backBtn = document.getElementById('resource-back');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      window.history.back();
+    });
+  }
+
   loadResource();
 }
 

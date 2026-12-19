@@ -92,6 +92,8 @@ export const api = {
     publish: (id) => request(`/resources/${id}/publish`, { method: 'POST' }),
     softDelete: (id) => request(`/resources/${id}/soft-delete`, { method: 'POST' }),
     restore: (id) => request(`/resources/${id}/restore`, { method: 'POST' }),
+    uploadUrl: (data) => request('/resources/upload-url', { method: 'POST', body: JSON.stringify(data) }),
+    fileUrl: (id) => request(`/resources/${id}/file-url`),
   },
   groups: {
     list: async (showDeleted = false) => {

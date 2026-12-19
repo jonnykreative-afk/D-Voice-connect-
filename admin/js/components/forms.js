@@ -48,6 +48,34 @@ export function buildResourceForm({ resource = null, faculty, isEdit, addAnother
     <h3 class="form-heading">${isEdit ? 'Edit resource' : 'Add resource'}</h3>
 
     <div class="warning-banner" data-warning hidden></div>
+    
+    ${field('File <span class="form-label-optional">(optional)</span>', `
+      <div class="upload" data-upload data-upload-root>
+        <div class="upload-drop" data-upload-drop tabindex="0" role="button">
+          <div class="upload-drop-icon">↑</div>
+          <div class="upload-drop-text">
+            <span class="upload-drop-title">Choose a file or drop it here</span>
+            <span class="upload-drop-hint">PDF, DOCX, PPTX, ZIP, PNG, JPG · max 25 MB</span>
+          </div>
+          <input type="file" name="file" data-upload-input hidden
+                 accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.png,.jpg,.jpeg">
+        </div>
+    
+        <div class="upload-file" data-upload-file hidden>
+          <div class="upload-file-icon">◫</div>
+          <div class="upload-file-body">
+            <div class="upload-file-name" data-upload-name></div>
+            <div class="upload-file-meta" data-upload-meta></div>
+            <div class="upload-progress" data-upload-progress hidden>
+              <div class="upload-progress-bar" data-upload-progress-bar></div>
+            </div>
+          </div>
+          <button type="button" class="upload-file-remove" data-upload-remove aria-label="Remove file">✕</button>
+        </div>
+    
+        <div class="upload-error" data-upload-error hidden style="display: none"></div>
+      </div>
+    `, 'Upload starts as soon as you pick a file. Submit unlocks when it finishes.')}
 
     ${field('Title', `<input type="text" class="form-input" name="title" value="${escapeHtml(r.title || '')}" placeholder="e.g. Calculus II Past Questions 2024">`)}
     ${field('Course code', `<input type="text" class="form-input" name="code" value="${escapeHtml(r.code || '')}" placeholder="e.g. MTH 201">`)}
@@ -82,8 +110,6 @@ export function buildResourceForm({ resource = null, faculty, isEdit, addAnother
 
     ${field('Description <span class="form-label-optional">(optional)</span>', `<textarea class="form-textarea" name="description" placeholder="Brief description...">${escapeHtml(r.description || '')}</textarea>`)}
 
-    ${field('File reference', `<input type="text" class="form-input" name="file" value="${escapeHtml(r.file || '')}" placeholder="mock-file-reference.pdf">`, 'Mock string in MVP — no upload yet.')}
-
     ${!isEdit ? `
       <div class="add-another-row">
         <span class="add-another-label">Add another</span>
@@ -97,9 +123,10 @@ export function buildResourceForm({ resource = null, faculty, isEdit, addAnother
   return root;
 }
 
-export function readResourceForm(root) {
+export function readResourceForm(root, uploader) {
   const get = (name) => root.querySelector(`[name="${name}"]`);
   const facultyInput = get('facultyInput');
+  const upload = uploader?.getResult?.() || null;
   return {
     title: get('title')?.value.trim() || '',
     code: get('code')?.value.trim() || '',
@@ -110,7 +137,11 @@ export function readResourceForm(root) {
     facultyId: facultyInput?.dataset.facultyId || null,
     contributor: get('contributor')?.value.trim() || '',
     description: get('description')?.value.trim() || '',
-    file: get('file')?.value.trim() || '',
+    // file fields — all null when no file was attached
+    fileKey: upload?.fileKey || null,
+    fileName: upload?.fileName || null,
+    fileSize: upload?.fileSize ?? null,
+    fileContentType: upload?.fileContentType || null,
   };
 }
 

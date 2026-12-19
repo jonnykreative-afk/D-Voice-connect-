@@ -3,6 +3,7 @@
 // Enforces the 3-published-resource floor.
 import { api } from '/js/network/admin.js';
 import { openForm, closeSheet, openPreview } from '/js/utility/sheet.js';
+import { ResourceUploader } from './utility/resource-upload.js';
 import { showToast } from '/js/utility/toast.js';
 import { Combobox } from '/js/utility/combobox.js';
 import { onRouteChange, navigate } from './router.js';
@@ -309,19 +310,57 @@ function openResourceSheet(resourceId, facultyId) {
   const resource = isEdit ? resources.find(r => r.id === resourceId) : null;
   const faculty = faculties.find(f => f.id === (facultyId || resource?.facultyId));
   if (!faculty) return;
-  
+
+  let uploader = null; // populated in afterMount
+
   const form = buildResourceForm({ resource, faculty, isEdit, addAnother: addAnotherToggle });
+
+  // Block submit until file is done (if any file is being uploaded)
+  function submitGuard() {
+    if (!uploader) return true;
+    const state = uploader.state;
+    if (state === 'idle' || state === 'done') return true;
+    return false; // requesting/uploading/error
+  }
+
   openForm({
     element: form,
     title: isEdit ? 'Edit resource' : 'Add resource',
-    afterMount: () => wireResourceForm(form, { isEdit, resource, faculty, resourceId }),
+    afterMount: () => {
+      uploader = new ResourceUploader({
+        onStateChange: ({ state }) => {
+          // Update Save button enabled-ness live as upload progresses
+          const saveBtn = document.querySelector('#sheet-actions .btn-primary');
+          if (saveBtn) saveBtn.disabled = !submitGuard();
+        },
+      });
+      uploader.attach(form);
+      const onClose = () => {
+        uploader?.cancel();
+        window.removeEventListener('sheet:closed', onClose);
+      };
+      window.addEventListener('sheet:closed', onClose);
+      
+      // Edit mode: pre-populate result so re-submit without changing file works
+      if (isEdit && resource?.fileKey) {
+        uploader.result = {
+          fileKey: resource.fileKey,
+          fileName: resource.fileName,
+          fileSize: resource.fileSize,
+          fileContentType: resource.fileContentType,
+        };
+        uploader.state = 'done';
+      }
+
+      wireResourceForm(form, { isEdit, resource, faculty, resourceId, uploader });
+    },
     actions: [
-      { label: 'Cancel', variant: 'secondary', onClick: closeSheet },
-      ...(isEdit ? [] : [{ label: 'Save as draft', variant: 'secondary', onClick: () => saveResource(form, { isEdit, resource, faculty, resourceId, asDraft: true }) }]),
+      { label: 'Cancel', variant: 'secondary', onClick: () => { uploader?.cancel(); closeSheet(); } },
+      ...(isEdit ? [] : [{ label: 'Save as draft', variant: 'secondary', onClick: () => saveResource(form, { isEdit, resource, faculty, resourceId, uploader, asDraft: true }) }]),
       {
         label: isEdit ? 'Saved' : 'Publish',
         variant: 'primary',
-        onClick: () => saveResource(form, { isEdit, resource, faculty, resourceId, asDraft: false }),
+        onClick: () => saveResource(form, { isEdit, resource, faculty, resourceId, uploader, asDraft: false }),
       },
     ],
   });
@@ -392,18 +431,24 @@ function wireResourceForm(form, ctx) {
 }
 
 async function saveResource(form, ctx) {
-  const data = readResourceForm(form);
+  const data = readResourceForm(form, ctx.uploader);
   console.log('data: ', data);
   if (!data.title || !data.code || !data.courseTitle || !data.facultyId) return;
-  console.log('continue 1');
+  if (ctx.uploader && ctx.uploader.state !== 'idle' && ctx.uploader.state !== 'done') {
+    showToast('Wait for the file upload to finish.');
+    return;
+  }
   const faculty = faculties.find(f => f.id === data.facultyId);
   console.log('faculty: ', faculty);
   if (!faculty) return;
+  if (ctx.uploader && ctx.uploader.state !== 'idle' && ctx.uploader.state !== 'done') {
+    showToast('Wait for the file upload to finish.');
+    return;
+  }
   
   if (ctx.isEdit) {
     const r = resources.find(x => x.id === ctx.resourceId);
     if (!r) return;
-  console.log('continue 3');
     
     const origin = faculties.find(f => f.id === r.facultyId);
     const facultyChanged = data.facultyId !== r.facultyId;
@@ -468,8 +513,8 @@ async function saveResource(form, ctx) {
   }
 }
 
-function clearResourceForm(form) {
-  ['title', 'code', 'courseTitle', 'contributor', 'description', 'file'].forEach(n => {
+function clearResourceForm(form, uploader) {
+  ['title', 'code', 'courseTitle', 'contributor', 'description'].forEach(n => {
     const input = form.querySelector(`[name="${n}"]`);
     if (input) input.value = '';
   });
@@ -477,6 +522,7 @@ function clearResourceForm(form) {
     const sel = form.querySelector(`[name="${n}"]`);
     if (sel) sel.selectedIndex = 0;
   });
+  uploader?.reset();
 }
 
 async function checkFacultyPublic(faculty) {
